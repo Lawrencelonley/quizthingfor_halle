@@ -23,7 +23,7 @@ runButton = "Project"
 [[workflows.workflow]]
 name = "Project"
 mode = "parallel"
-author = "agent"
+author = "Lawrence"
 
 [[workflows.workflow.tasks]]
 task = "workflow.run"
