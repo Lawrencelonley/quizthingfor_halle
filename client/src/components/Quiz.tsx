@@ -1,18 +1,19 @@
-import { useState, useEffect } from 'react';
-import { pizzas, type Pizza } from '@/data/pizzas';
+import { useState } from 'react';
+import { menuData, type MenuItem } from '@/data/menu';
 import QuizCard from './QuizCard';
 import QuestionDisplay from './QuestionDisplay';
 import AnswerOption from './AnswerOption';
 import FeedbackMessage from './FeedbackMessage';
 import QuizButton from './QuizButton';
 import ScoreDisplay from './ScoreDisplay';
+import QuizSetup from './QuizSetup';
 
 interface Question {
   type: 'ingredients' | 'flavor' | 'name';
   question: string;
   correctAnswer: string;
   options: string[];
-  pizzaName: string;
+  itemName: string;
 }
 
 function shuffleArray<T>(array: T[]): T[] {
@@ -24,51 +25,55 @@ function shuffleArray<T>(array: T[]): T[] {
   return newArray;
 }
 
-function generateQuestions(count: number): Question[] {
+function generateQuestions(categoryName: string, count: number): Question[] {
+  const category = menuData.find(c => c.name === categoryName);
+  if (!category) return [];
+  
+  const items = category.items;
   const questions: Question[] = [];
   const types: Array<'ingredients' | 'flavor' | 'name'> = ['ingredients', 'flavor', 'name'];
   
   for (let i = 0; i < count; i++) {
     const type = types[i % types.length];
-    const pizza = pizzas[Math.floor(Math.random() * pizzas.length)];
+    const item = items[Math.floor(Math.random() * items.length)];
     
     let question: Question;
     
     if (type === 'ingredients') {
       const wrongOptions = shuffleArray(
-        pizzas.filter(p => p.name !== pizza.name).map(p => p.ingredients)
+        items.filter(p => p.name !== item.name).map(p => p.ingredients)
       ).slice(0, 3);
       
       question = {
         type: 'ingredients',
-        question: `What are the key ingredients in ${pizza.name}?`,
-        correctAnswer: pizza.ingredients,
-        options: shuffleArray([pizza.ingredients, ...wrongOptions]),
-        pizzaName: pizza.name
+        question: `What are the key ingredients in ${item.name}?`,
+        correctAnswer: item.ingredients,
+        options: shuffleArray([item.ingredients, ...wrongOptions]),
+        itemName: item.name
       };
     } else if (type === 'flavor') {
       const wrongOptions = shuffleArray(
-        pizzas.filter(p => p.name !== pizza.name).map(p => p.flavor)
+        items.filter(p => p.name !== item.name).map(p => p.flavor)
       ).slice(0, 3);
       
       question = {
         type: 'flavor',
-        question: `How would you describe the flavor of ${pizza.name}?`,
-        correctAnswer: pizza.flavor,
-        options: shuffleArray([pizza.flavor, ...wrongOptions]),
-        pizzaName: pizza.name
+        question: `How would you describe the flavor of ${item.name}?`,
+        correctAnswer: item.flavor,
+        options: shuffleArray([item.flavor, ...wrongOptions]),
+        itemName: item.name
       };
     } else {
       const wrongOptions = shuffleArray(
-        pizzas.filter(p => p.name !== pizza.name).map(p => p.name)
+        items.filter(p => p.name !== item.name).map(p => p.name)
       ).slice(0, 3);
       
       question = {
         type: 'name',
-        question: `Which pizza has these ingredients: ${pizza.ingredients}?`,
-        correctAnswer: pizza.name,
-        options: shuffleArray([pizza.name, ...wrongOptions]),
-        pizzaName: pizza.name
+        question: `Which item has these ingredients: ${item.ingredients}?`,
+        correctAnswer: item.name,
+        options: shuffleArray([item.name, ...wrongOptions]),
+        itemName: item.name
       };
     }
     
@@ -79,6 +84,8 @@ function generateQuestions(count: number): Question[] {
 }
 
 export default function Quiz() {
+  const [quizStarted, setQuizStarted] = useState(false);
+  const [selectedCategory, setSelectedCategory] = useState('');
   const [questions, setQuestions] = useState<Question[]>([]);
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
   const [selectedAnswer, setSelectedAnswer] = useState<string>('');
@@ -86,18 +93,22 @@ export default function Quiz() {
   const [score, setScore] = useState(0);
   const [quizComplete, setQuizComplete] = useState(false);
 
-  useEffect(() => {
-    startQuiz();
-  }, []);
-
-  const startQuiz = () => {
-    const newQuestions = generateQuestions(10);
+  const startQuiz = (category: string, questionCount: number) => {
+    const newQuestions = generateQuestions(category, questionCount);
     setQuestions(newQuestions);
+    setSelectedCategory(category);
     setCurrentQuestionIndex(0);
     setSelectedAnswer('');
     setShowFeedback(false);
     setScore(0);
     setQuizComplete(false);
+    setQuizStarted(true);
+  };
+
+  const resetQuiz = () => {
+    setQuizStarted(false);
+    setQuestions([]);
+    setSelectedCategory('');
   };
 
   const handleSubmit = () => {
@@ -123,6 +134,10 @@ export default function Quiz() {
     }
   };
 
+  if (!quizStarted) {
+    return <QuizSetup onStart={startQuiz} />;
+  }
+
   if (questions.length === 0) {
     return (
       <div className="min-h-screen bg-gray-100 flex items-center justify-center p-5">
@@ -141,10 +156,15 @@ export default function Quiz() {
         {quizComplete ? (
           <>
             <ScoreDisplay correct={score} total={questions.length} />
-            <div className="text-center mt-6">
-              <QuizButton onClick={startQuiz} variant="primary">
-                Restart Quiz
+            <div className="text-center mt-6 space-y-3">
+              <QuizButton onClick={() => startQuiz(selectedCategory, questions.length)} variant="primary">
+                Try Again
               </QuizButton>
+              <div>
+                <QuizButton onClick={resetQuiz} variant="secondary">
+                  Choose Different Category
+                </QuizButton>
+              </div>
             </div>
           </>
         ) : (
@@ -191,8 +211,8 @@ export default function Quiz() {
                 </QuizButton>
               )}
               
-              <QuizButton onClick={startQuiz} variant="secondary">
-                Restart
+              <QuizButton onClick={resetQuiz} variant="secondary">
+                Back to Menu
               </QuizButton>
             </div>
 
